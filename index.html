@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Morandi Life Assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { background-color: #F0F2F5; font-family: 'PingFang TC', sans-serif; }
+        .morandi-blue-primary { background-color: #93a2b7; } /* 主色調 */
+        .morandi-blue-light { background-color: #d1d9e6; }   /* 淺色背景 */
+        .morandi-text { color: #5a6b7d; }
+        .app-card { background: white; border-radius: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .nav-active { color: #93a2b7; font-weight: bold; }
+    </style>
+</head>
+<body class="pb-24">
+    <div id="app" class="max-w-md mx-auto min-h-screen">
+        
+        <header class="p-6">
+            <h1 class="text-2xl font-semibold morandi-text">我的生活助手</h1>
+            <p class="text-sm text-gray-400 mt-1">2026年1月10日 · 台北 🌤️ 22°C</p>
+        </header>
+
+        <main class="px-5">
+            
+            <div v-if="activeTab === 'schedule'" class="space-y-4">
+                <div class="flex justify-between items-center mb-2">
+                    <h2 class="text-lg font-medium morandi-text">今日行程</h2>
+                    <span class="text-xs text-gray-400">天氣預報：晴轉多雲</span>
+                </div>
+                <div v-for="item in schedule" :key="item.id" class="app-card p-4 flex items-center gap-4">
+                    <div class="morandi-blue-light w-12 h-12 rounded-full flex items-center justify-center text-white">
+                        <span class="text-xs">🌤️</span>
+                    </div>
+                    <div class="flex-1">
+                        <h3 class="font-medium text-gray-700">{{ item.title }}</h3>
+                        <p class="text-xs text-gray-400">{{ item.time }} | {{ item.location }}</p>
+                    </div>
+                    <button @click="openGoogleMaps(item.location)" class="text-blue-400 text-sm">導航</button>
+                </div>
+            </div>
+
+            <div v-if="activeTab === 'finance'" class="space-y-4">
+                <h2 class="text-lg font-medium morandi-text mb-4">記帳管理</h2>
+                <div class="app-card p-5 space-y-4">
+                    <input v-model="newExpense.item" placeholder="支出項目" class="w-full bg-gray-50 p-3 rounded-xl outline-none text-sm">
+                    <div class="flex gap-2">
+                        <input v-model.number="newExpense.amount" type="number" placeholder="金額" class="flex-1 bg-gray-50 p-3 rounded-xl outline-none text-sm">
+                        <select v-model="newExpense.method" class="bg-gray-50 p-3 rounded-xl outline-none text-sm morandi-text">
+                            <option value="現金">現金</option>
+                            <option value="信用卡">信用卡</option>
+                        </select>
+                    </div>
+                    <button @click="addExpense" class="w-full morandi-blue-primary text-white p-3 rounded-xl font-medium">記錄支出</button>
+                </div>
+                <div class="space-y-2">
+                    <div v-for="exp in expenses" class="flex justify-between p-3 bg-white rounded-xl shadow-sm text-sm">
+                        <span class="text-gray-600">{{ exp.item }} ({{ exp.method }})</span>
+                        <span class="font-semibold text-red-400">-${{ exp.amount }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div v-if="activeTab === 'shopping'" class="space-y-4">
+                <h2 class="text-lg font-medium morandi-text mb-4">購物清單</h2>
+                <div class="app-card p-4">
+                    <div v-for="(list, index) in shoppingList" :key="index" class="flex items-center gap-3 py-3 border-b border-gray-50 last:border-0">
+                        <input type="checkbox" v-model="list.done" class="w-5 h-5 accent-[#93a2b7]">
+                        <span :class="{'line-through text-gray-300': list.done}">{{ list.name }}</span>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+
+        <nav class="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white/80 backdrop-blur-md border-t border-gray-100 px-8 py-4 flex justify-between items-center rounded-t-[30px] shadow-lg">
+            <button @click="activeTab = 'schedule'" :class="{'nav-active': activeTab === 'schedule'}" class="flex flex-col items-center">
+                <i data-lucide="calendar" class="w-6 h-6"></i>
+                <span class="text-[10px] mt-1">行程</span>
+            </button>
+            <button @click="activeTab = 'finance'" :class="{'nav-active': activeTab === 'finance'}" class="flex flex-col items-center">
+                <i data-lucide="wallet" class="w-6 h-6"></i>
+                <span class="text-[10px] mt-1">記帳</span>
+            </button>
+            <button @click="activeTab = 'shopping'" :class="{'nav-active': activeTab === 'shopping'}" class="flex flex-col items-center">
+                <i data-lucide="shopping-bag" class="w-6 h-6"></i>
+                <span class="text-[10px] mt-1">清單</span>
+            </button>
+        </nav>
+    </div>
+
+    <script>
+        const { createApp, ref } = Vue;
+        createApp({
+            setup() {
+                const activeTab = ref('schedule');
+                const schedule = ref([
+                    { id: 1, title: '商務會議', time: '10:00 AM', location: '台北101' },
+                    { id: 2, title: '下午茶約會', time: '15:30 PM', location: '誠品生活南西' }
+                ]);
+                const expenses = ref([]);
+                const newExpense = ref({ item: '', amount: '', method: '現金' });
+                const shoppingList = ref([
+                    { name: '購買牛奶', done: false },
+                    { name: '更換燈泡', done: true }
+                ]);
+
+                const addExpense = () => {
+                    if (newExpense.value.item && newExpense.value.amount) {
+                        expenses.value.unshift({ ...newExpense.value });
+                        newExpense.value = { item: '', amount: '', method: '現金' };
+                    }
+                };
+
+                const openGoogleMaps = (location) => {
+                    window.open(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(location)}`, '_blank');
+                };
+
+                return { activeTab, schedule, expenses, newExpense, shoppingList, addExpense, openGoogleMaps };
+            },
+            mounted() {
+                lucide.createIcons();
+            },
+            updated() {
+                lucide.createIcons();
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
